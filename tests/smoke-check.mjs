@@ -88,7 +88,7 @@ assertIncludes("Manifest", manifest, [
   '"/favicon.svg"'
 ]);
 assertIncludes("Service worker", serviceWorker, [
-  "pastevault-app-v2",
+  "pastevault-app-v3",
   'request.mode === "navigate"',
   'url.pathname.startsWith("/api/")'
 ]);

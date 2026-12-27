@@ -1,6 +1,30 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/((?!sw\\.js$).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "thepastevault.vercel.app"
+        }
+      ],
+      "destination": "https://pastevault.kingsleyaremu.com/$1",
+      "permanent": true
+    },
+    {
+      "source": "/((?!sw\\.js$).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "pastevault-lime.vercel.app"
+        }
+      ],
+      "destination": "https://pastevault.kingsleyaremu.com/$1",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/new",
@@ -28,6 +52,15 @@
     }
   ],
   "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [
