@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motionAllowed } from "../../../features/landing/landing-fx.js";
 
-const words = ["stuff", "code", "links", "files", "notes", "secrets"];
+const words = ["notes", "links", "photos", "files", "text", "code"];
 const holdMs = 2600;
 
 // The italic word in the headline. It swaps through what people actually paste, and its box

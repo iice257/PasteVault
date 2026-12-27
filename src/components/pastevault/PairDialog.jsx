@@ -29,16 +29,35 @@ export function PairDialog({ open, ...props }) {
   return open ? <PairDialogBody {...props} /> : null;
 }
 
-function PairDialogBody({ clipboardId = "", initialTab = "show", prepareShare, editToken = "", onClose }) {
+function PairDialogBody({
+  clipboardId = "",
+  initialTab = "show",
+  initialPairing = null,
+  onPairingChange,
+  prepareShare,
+  editToken = "",
+  onClose
+}) {
   const canShow = Boolean(clipboardId);
   const [tab, setTab] = useState(canShow ? initialTab : "join");
-  const [pairing, setPairing] = useState({
-    status: canShow && initialTab === "show" ? "loading" : "idle",
-    code: "",
-    expiresAt: 0,
-    error: ""
-  });
   const [now, setNow] = useState(() => Date.now());
+  const [pairing, setPairing] = useState(() => {
+    const fresh = Boolean(
+      canShow
+      && initialTab === "show"
+      && initialPairing?.status === "ready"
+      && initialPairing.code
+      && initialPairing.expiresAt > Date.now() + 10_000
+    );
+    return fresh
+      ? { status: "ready", code: initialPairing.code, expiresAt: initialPairing.expiresAt, error: "" }
+      : {
+          status: canShow && initialTab === "show" ? "loading" : "idle",
+          code: "",
+          expiresAt: 0,
+          error: ""
+        };
+  });
   const [copied, setCopied] = useState("");
   const [codeInput, setCodeInput] = useState("");
   const [joinState, setJoinState] = useState({ busy: false, error: "" });
@@ -79,20 +98,24 @@ function PairDialogBody({ clipboardId = "", initialTab = "show", prepareShare, e
         throw new Error("Save this clipboard before pairing a device.");
       }
       const result = await createPairingCode(clipboardId);
+      const next = { status: "ready", code: result.code, expiresAt: new Date(result.expiresAt).getTime(), error: "" };
       setNow(Date.now());
-      setPairing({ status: "ready", code: result.code, expiresAt: new Date(result.expiresAt).getTime(), error: "" });
+      setPairing(next);
+      onPairingChange?.(next);
     } catch (error) {
-      setPairing({ status: "error", code: "", expiresAt: 0, error: error.message });
+      const failed = { status: "error", code: "", expiresAt: 0, error: error.message };
+      setPairing(failed);
+      onPairingChange?.(failed);
     }
-  }, [clipboardId, prepareShare]);
+  }, [clipboardId, onPairingChange, prepareShare]);
 
   const issueCode = useCallback(() => {
     setPairing({ status: "loading", code: "", expiresAt: 0, error: "" });
     void requestCode();
   }, [requestCode]);
 
-  // First code is requested when the dialog opens on the Show tab.
-  const requestedRef = useRef(false);
+  // First code is requested when the dialog opens on the Show tab (unless a fresh live code was handed in).
+  const requestedRef = useRef(pairing.status === "ready");
   useEffect(() => {
     if (requestedRef.current || !canShow || initialTab !== "show") return;
     requestedRef.current = true;
@@ -197,11 +220,11 @@ function PairDialogBody({ clipboardId = "", initialTab = "show", prepareShare, e
           <X size={19} />
         </button>
         <span className="pv-modal-icon"><Smartphone size={27} /></span>
-        <h2 id="pair-title">Pair a device</h2>
+        <h2 id="pair-title">{canShow ? "Pair a device" : "Pair code"}</h2>
 
         {canShow && (
           <div className="pv-pair-tabs" role="tablist" aria-label="Pairing mode">
-            {[["show", "Show code"], ["join", "Join"]].map(([id, label]) => (
+            {[["show", "Show pair code"], ["join", "Enter pair code"]].map(([id, label]) => (
               <button
                 key={id}
                 id={`pair-tab-${id}`}
@@ -279,7 +302,7 @@ function PairDialogBody({ clipboardId = "", initialTab = "show", prepareShare, e
               </div>
             ) : (
               <label className="pv-pair-field" htmlFor="pair-code-input">
-                Pairing code
+                Pair code
                 <input
                   id="pair-code-input"
                   ref={codeInputRef}

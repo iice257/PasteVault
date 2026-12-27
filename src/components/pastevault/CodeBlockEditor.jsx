@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ClipboardCopy, Expand, ChevronDown } from "lucide-react";
+import { ClipboardCopy, ClipboardPaste, Expand, ChevronDown } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { formatOptions } from "../../features/clipboard/clipboard-store";
 import { EditorStatusBar } from "./MetadataRow";
@@ -45,6 +45,7 @@ export function CodeBlockEditor({
   format,
   onFormatChange,
   onCopy,
+  onPaste,
   onFormat,
   readonly = false
 }) {
@@ -80,12 +81,25 @@ export function CodeBlockEditor({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        <button type="button" onClick={onCopy} aria-label="Copy editor content">
-          <ClipboardCopy size={20} />
+        {!readonly && onPaste && (
+          <button
+            className="pv-code-action is-paste"
+            type="button"
+            onClick={onPaste}
+            aria-label="Paste from clipboard"
+            title="Paste text or image from your clipboard"
+          >
+            <ClipboardPaste size={16} />
+            <span>Paste</span>
+          </button>
+        )}
+        <button className="pv-code-action" type="button" onClick={onCopy} aria-label="Copy editor content" title="Copy text">
+          <ClipboardCopy size={16} />
+          <span>Copy</span>
         </button>
-        {!readonly && (
-          <button type="button" onClick={onFormat} aria-label="Format editor content">
-            <Expand size={20} />
+        {!readonly && format === "JSON" && (
+          <button type="button" onClick={onFormat} aria-label="Format editor content" title="Format JSON">
+            <Expand size={18} />
           </button>
         )}
       </div>
@@ -101,6 +115,7 @@ export function CodeBlockEditor({
           aria-readonly={readonly}
           spellCheck={false}
           aria-label="Clipboard content"
+          placeholder={readonly ? "This clipboard is empty." : "Type or paste text, links, or notes here — or tap Paste above..."}
           onChange={(event) => onChange(event.target.value)}
         />
       </div>

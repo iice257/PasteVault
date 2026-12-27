@@ -59,7 +59,7 @@ const text = (value) => new TextEncoder().encode(value);
   await assert.rejects(encryptFile(new Uint8Array(0), id), (error) => error.code === "empty");
   await assert.rejects(encryptFile(new Uint8Array(maxFileBytes + 1), id), (error) => error.code === "too-large");
   const atLimit = await encryptFile(new Uint8Array(maxFileBytes), id);
-  assert.equal(atLimit.ciphertext.length, maxFileBytes + 16, "exactly 5 MB is accepted");
+  assert.equal(atLimit.ciphertext.length, maxFileBytes + 16, "exactly 10 MB is accepted");
 }
 
 // --- classification ----------------------------------------------------------

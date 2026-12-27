@@ -12,9 +12,9 @@ export class TransferError extends Error {
 }
 
 const reasonMessages = {
-  too_large: "Files can be up to 5 MB.",
+  too_large: "Images and files can be up to 10 MB.",
   clipboard_files: "This clipboard already has the maximum number of files.",
-  clipboard_quota: "This clipboard has reached its file storage limit.",
+  clipboard_quota: "This clipboard reached its 10 MB total limit.",
   global_budget: "File storage is full right now. Try again later.",
   egress_budget: "Downloads are paused for now. Try again later.",
   not_configured: "File storage is not set up for this site yet.",
@@ -90,12 +90,12 @@ export function pastedFileName(file, now = new Date()) {
 // Quick local checks so users get an instant, specific message before anything is encrypted.
 export function checkAttachable(file, existingAttachments, allAttachments) {
   if (!file.size) return "That file is empty.";
-  if (file.size > maxFileBytes) return `${sanitizeFileName(file.name, "That file")} is over 5 MB. PasteVault is for small files you want encrypted.`;
+  if (file.size > maxFileBytes) return `${sanitizeFileName(file.name, "That file")} is over 10 MB. Images and files must be under 10 MB.`;
   if (existingAttachments.length >= maxAttachmentsPerClip || allAttachments.length >= maxClipboardFiles) {
     return "This clipboard already has the maximum number of files.";
   }
   const used = allAttachments.reduce((total, attachment) => total + attachment.size, 0);
-  if (used + file.size > maxClipboardFileBytes) return "This clipboard has reached its file storage limit.";
+  if (used + file.size > maxClipboardFileBytes) return "This clipboard reached its 10 MB total limit. Remove a file or use a smaller image.";
   return "";
 }
 

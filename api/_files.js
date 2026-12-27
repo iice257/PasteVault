@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 
 // Keep the file limits in sync with src/features/files/limits.js.
-export const maxCipherBytes = 5 * 1024 * 1024 + 16;
-export const maxClipboardFileBytes = 25 * 1024 * 1024;
+// Up to 10 MB single image/file or total per clipboard.
+export const maxCipherBytes = 10 * 1024 * 1024 + 16;
+export const maxClipboardFileBytes = 10 * 1024 * 1024;
 export const maxClipboardFiles = 10;
 export const retentionMs = 7 * 24 * 60 * 60 * 1000;
 export const pendingMs = 60 * 60 * 1000;

@@ -4,6 +4,7 @@ import {
   ClipboardList,
   ClipboardPaste,
   Cloud,
+  Copy,
   Download,
   Eye,
   FilePlus2,
@@ -16,6 +17,7 @@ import {
   Pencil,
   Pin,
   QrCode,
+  RefreshCw,
   RotateCw,
   Search,
   Settings,
@@ -54,6 +56,8 @@ import { ShortcutsDialog } from "../components/pastevault/ShortcutsDialog";
 import { DevicesCard, ExpiryCard, SharingCard } from "../components/pastevault/SharingPanel";
 import { useDevices } from "../hooks/useDevices";
 import { useShareState } from "../hooks/useShareState";
+import { createPairingCode } from "../features/clipboard/pairing";
+import { readSystemClipboard } from "../features/clipboard/system-clipboard";
 import {
   buildEditLink,
   buildViewLink,
@@ -198,6 +202,7 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
   const [passwordAcknowledged, setPasswordAcknowledged] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(Boolean(initialSettings));
   const [pairOpen, setPairOpen] = useState(false);
+  const [livePairing, setLivePairing] = useState({ status: "idle", code: "", expiresAt: 0, error: "" });
   const [uploads, setUploads] = useState([]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [viewing, setViewing] = useState(null);
@@ -1435,6 +1440,56 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
     return Boolean(await handleSave({ silent: true, awaitRemote: true }));
   }, [draftContent, handleSave, locked]);
 
+  // Keep a live 6-character pair code visible in the header so users don't have to hunt for it.
+  const refreshLivePairing = useCallback(async () => {
+    if (locked) return;
+    setLivePairing((current) => ({ ...current, status: "loading", error: "" }));
+    try {
+      const result = await createPairingCode(clipboardId);
+      setLivePairing({
+        status: "ready",
+        code: result.code,
+        expiresAt: new Date(result.expiresAt).getTime(),
+        error: ""
+      });
+    } catch (pairError) {
+      setLivePairing({ status: "error", code: "", expiresAt: 0, error: pairError.message || "" });
+    }
+  }, [clipboardId, locked]);
+
+  const initialPairRequestedRef = useRef(false);
+  useEffect(() => {
+    if (locked || initialPairRequestedRef.current) return;
+    initialPairRequestedRef.current = true;
+    void refreshLivePairing();
+  }, [locked, refreshLivePairing]);
+
+  useEffect(() => {
+    if (livePairing.status !== "ready" || !livePairing.expiresAt) return undefined;
+    const wait = Math.max(1000, livePairing.expiresAt - Date.now() + 500);
+    if (wait > 2 ** 31 - 1) return undefined;
+    const timer = window.setTimeout(() => {
+      setLivePairing((current) => (current.status === "ready" ? { ...current, status: "expired" } : current));
+    }, wait);
+    return () => window.clearTimeout(timer);
+  }, [livePairing.expiresAt, livePairing.status]);
+
+  const handleCopyPairCode = useCallback(async () => {
+    if (!livePairing.code) {
+      setPairOpen(true);
+      return;
+    }
+    try {
+      if (!locked && !readOnlyRef.current && draftContent.trim()) {
+        void handleSave({ silent: true });
+      }
+      await copyText(livePairing.code);
+      showToast(`Pair code ${livePairing.code.slice(0, 3)} ${livePairing.code.slice(3)} copied`);
+    } catch {
+      showToast("Could not copy the pair code", "error");
+    }
+  }, [draftContent, handleSave, livePairing.code, locked, showToast]);
+
   const handleCopyId = useCallback(async () => {
     try {
       await copyText(clipboardId);
@@ -1461,20 +1516,21 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
       return;
     }
     try {
-      if (!navigator.clipboard?.readText) {
-        throw new Error("Clipboard read is unavailable.");
+      const { files, text } = await readSystemClipboard();
+      if (files.length) {
+        void attachFilesRef.current(files);
+        return;
       }
-      const text = await navigator.clipboard.readText();
       if (!text.trim()) {
-        showToast("Clipboard is empty", "error");
+        showToast("Your clipboard is empty", "error");
         return;
       }
       updateDraftContent(text);
       setDraftTitle((current) => current || inferTitle(text, format));
       showToast("Pasted from clipboard");
     } catch {
-      setError("Browser clipboard read was blocked.");
-      showToast("Browser clipboard read was blocked", "error");
+      setError("Allow clipboard paste in your browser, or press Ctrl+V / ⌘V in the box.");
+      showToast("Allow clipboard paste in your browser, or press Ctrl+V", "error");
     }
   }, [format, showToast, updateDraftContent]);
 
@@ -1889,7 +1945,7 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
         onCopyLink={handleCopyLink}
         onPair={() => setPairOpen(true)}
         onPassword={() => setPasswordOpen(true)}
-        onPaste={handlePasteFromClipboard}
+        onPaste={readOnly ? undefined : handlePasteFromClipboard}
         onImport={() => fileRef.current?.click()}
         onExport={() => exportClipboard(clipboardId, payload)}
         onCopyLatest={handleCopyLatest}
@@ -1911,9 +1967,12 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
           <div className="pv-mobile-hero-top">
             <AppLogo />
             <div className="pv-mobile-actions">
-              <ActionButton icon={Link2} title="Copy link" onClick={handleCopyLink}>Copy link</ActionButton>
+              {!readOnly && (
+                <ActionButton variant="primary" icon={ClipboardPaste} title="Paste from clipboard" onClick={handlePasteAndOpen}>Paste</ActionButton>
+              )}
               <ActionButton icon={QrCode} title="Pair another device" onClick={() => setPairOpen(true)}>Pair</ActionButton>
-              <ActionButton icon={Lock} title="Password" onClick={() => setPasswordOpen(true)}>Password</ActionButton>
+              <ActionButton icon={Link2} title="Copy link" onClick={handleCopyLink}>Link</ActionButton>
+              <ActionButton icon={Lock} title="Password" onClick={() => setPasswordOpen(true)}>Lock</ActionButton>
               <ThemeToggle theme={theme} toggleTheme={handleThemeToggle} />
             </div>
           </div>
@@ -1924,6 +1983,10 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
             onEditingChange={setEditingClipboardName}
             onNameChange={setClipboardName}
             onCopyId={handleCopyId}
+            livePairing={livePairing}
+            onCopyPairCode={handleCopyPairCode}
+            onRefreshPairCode={refreshLivePairing}
+            onOpenPair={() => setPairOpen(true)}
           />
           <MetadataRow compact autosave={{ enabled: autosaveEnabled, onToggle: handleAutosaveToggle }} status={describeSaveStatus(syncStatus, { autosaveEnabled, conflict: Boolean(saveConflict) })} bytes={stats.bytes} characters={stats.characters} lines={stats.lines} format={format} passwordLabel={protection ? "Password enabled" : "Password optional"} />
           <nav className="pv-mobile-section-tabs" aria-label="Clipboard sections">
@@ -1995,6 +2058,15 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
                 <div className={activeSection === "editor" ? "pv-mobile-section is-active" : "pv-mobile-section"} data-section="editor">
                   <ClipboardEditor
                     clipboardId={clipboardName}
+                    rawClipboardId={clipboardId}
+                    editingName={editingClipboardName}
+                    onEditingNameChange={setEditingClipboardName}
+                    onNameChange={setClipboardName}
+                    onCopyId={handleCopyId}
+                    livePairing={livePairing}
+                    onCopyPairCode={handleCopyPairCode}
+                    onRefreshPairCode={refreshLivePairing}
+                    onOpenPair={() => setPairOpen(true)}
                     title={draftTitle}
                     content={draftContent}
                     format={format}
@@ -2010,6 +2082,7 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
                     onContentChange={updateDraftContent}
                     onFormatChange={updateDraftFormat}
                     onCopy={() => handleCopy(draftContent)}
+                    onPaste={handlePasteFromClipboard}
                     onFormat={handleFormat}
                     onSave={handleSave}
                     onRename={handleRename}
@@ -2151,6 +2224,8 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
       <PairDialog
         open={pairOpen}
         clipboardId={clipboardId}
+        initialPairing={livePairing}
+        onPairingChange={setLivePairing}
         prepareShare={prepareShare}
         editToken={share.locked && share.canEdit ? share.token : ""}
         onClose={() => setPairOpen(false)}
@@ -2176,8 +2251,23 @@ function PreservedDraftNotice({ draft, onRestore, onDismiss }) {
   );
 }
 
-function ClipboardIdentity({ clipboardId, name, editing, onEditingChange, onNameChange, onCopyId }) {
+function ClipboardIdentity({
+  clipboardId,
+  name,
+  editing,
+  onEditingChange,
+  onNameChange,
+  onCopyId,
+  livePairing = null,
+  onCopyPairCode,
+  onRefreshPairCode,
+  onOpenPair
+}) {
   const fallbackName = clipboardDefaultName(clipboardId);
+  const pairExpired = livePairing?.status === "expired";
+  const displayCode = livePairing?.status === "ready" && livePairing.code
+    ? `${livePairing.code.slice(0, 3)} ${livePairing.code.slice(3)}`
+    : "";
 
   return (
     <div className="pv-clipboard-identity">
@@ -2197,15 +2287,44 @@ function ClipboardIdentity({ clipboardId, name, editing, onEditingChange, onName
             }}
           />
         ) : (
-          <h1>{name.trim() || fallbackName}</h1>
+          <h1 onClick={() => onEditingChange(true)}>{name.trim() || fallbackName}</h1>
         )}
         <button type="button" aria-label="Edit clipboard name" onClick={() => onEditingChange(true)}>
           <Pencil size={17} />
         </button>
       </div>
-      <button className="pv-clipboard-id-pill" type="button" onClick={onCopyId} aria-label="Copy clipboard ID">
-        ID: {clipboardId}
-      </button>
+      <div className="pv-identity-strip">
+        <button className="pv-identity-chip" type="button" onClick={onCopyId} aria-label="Copy clipboard ID">
+          <span>ID</span>
+          <strong>{clipboardId}</strong>
+          <Copy size={12} aria-hidden="true" />
+        </button>
+        {displayCode ? (
+          <div className="pv-identity-pair-group">
+            <button className="pv-identity-chip is-pair" type="button" onClick={onCopyPairCode} aria-label={`Copy pair code ${displayCode}`}>
+              <span>Pair code</span>
+              <strong>{displayCode}</strong>
+              <Copy size={12} aria-hidden="true" />
+            </button>
+            {onOpenPair && (
+              <button className="pv-identity-qr-btn" type="button" onClick={onOpenPair} aria-label="Show QR code">
+                <QrCode size={14} />
+                <span>QR</span>
+              </button>
+            )}
+          </div>
+        ) : pairExpired && onRefreshPairCode ? (
+          <button className="pv-identity-chip is-pair" type="button" onClick={onRefreshPairCode}>
+            <RefreshCw size={12} />
+            <span>New pair code</span>
+          </button>
+        ) : onOpenPair ? (
+          <button className="pv-identity-chip is-pair" type="button" onClick={onOpenPair}>
+            <QrCode size={13} />
+            <span>Pair code</span>
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -2231,6 +2350,10 @@ function DashboardHeader({ theme, toggleTheme, search, setSearch, searchRef, onS
         <AppLogo iconOnly />
       )}
       <div className="pv-dashboard-actions">
+        {onPair && (
+          <ActionButton compact icon={QrCode} onClick={onPair}>Pair code</ActionButton>
+        )}
+        <ActionButton compact icon={Link2} onClick={onCopyLink}>Copy link</ActionButton>
         <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -2536,10 +2659,10 @@ function ToolsPanel({ clipboardId, readOnly = false, storageUsage, fileUsage, on
         <p>Local-first storage. Encrypted hosted sync works only when storage is configured.</p>
       </div>
       <div className="pv-tools-storage pv-tools-files">
-        <span>Encrypted files</span>
+        <span>Photos &amp; files</span>
         <strong>{formatBytes(fileUsage.bytes)} / {formatBytes(maxClipboardFileBytes)}</strong>
         <i><b style={{ width: `${Math.min(100, Math.round((fileUsage.bytes / maxClipboardFileBytes) * 100))}%` }} /></i>
-        <p>{fileUsage.count} of {maxClipboardFiles} files. Each file is encrypted on your device, up to 5 MB, and deleted after 7 days.</p>
+        <p>{fileUsage.count} of {maxClipboardFiles} files. Encrypted on your device, up to 10 MB total, and deleted after 7 days.</p>
       </div>
     </section>
   );

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Archive, Download, LoaderCircle, Paperclip, RotateCw, ShieldCheck, Trash2, TriangleAlert, X } from "lucide-react";
+import { Archive, Download, ImagePlus, LoaderCircle, RotateCw, ShieldCheck, Trash2, TriangleAlert, X } from "lucide-react";
 import { fileExtension, isExpired, timeLeftLabel } from "../../features/files/attachments.js";
 import { guessKind, themeForFile } from "../../features/files/file-kinds.js";
 import { formatBytes } from "../../features/clipboard/clipboard-store";
@@ -86,8 +86,8 @@ export function AttachmentPanel({
     >
       <header className="pv-files-head">
         <div>
-          <h3><ShieldCheck size={17} />Files</h3>
-          <p>Encrypted before it leaves your device. Up to 5 MB, kept for 7 days.</p>
+          <h3><ShieldCheck size={17} />Photos &amp; files</h3>
+          <p>Encrypted on your device. Up to 10 MB total, kept for 7 days.</p>
           {allAttachments.length > 0 && (
             <p className={cn("pv-files-quota", nearLimit && "is-near")} aria-live="polite">
               {nearLimit && <TriangleAlert size={13} aria-hidden="true" />}
@@ -104,8 +104,8 @@ export function AttachmentPanel({
           )}
           {!readOnly && (
             <button className="pv-files-attach" type="button" onClick={() => inputRef.current?.click()}>
-              <Paperclip size={16} />
-              Attach
+              <ImagePlus size={16} />
+              Add photo / file
             </button>
           )}
         </div>
@@ -114,7 +114,7 @@ export function AttachmentPanel({
           className="pv-file-input"
           type="file"
           multiple
-          aria-label="Attach files"
+          aria-label="Attach photos or files"
           onChange={(event) => {
             submit(event.target.files);
             event.target.value = "";
@@ -124,19 +124,22 @@ export function AttachmentPanel({
 
       {!hasItems && (readOnly ? (
         <div className="pv-files-empty">
-          <strong>No files</strong>
+          <strong>No photos or files</strong>
           <span>This clipboard is view-only, so files can't be added.</span>
         </div>
-      ) : touch ? (
-        <div className="pv-files-empty">
-          <strong>Add a photo or file</strong>
-          <span>Tap Attach, or paste one into the editor.</span>
-        </div>
       ) : (
-        <div className="pv-files-empty">
-          <strong>Paste an image or file</strong>
-          <span>Press <kbd>{pasteShortcut()}</kbd> anywhere in the editor, drop a file here, or choose one.</span>
-        </div>
+        <button
+          type="button"
+          className="pv-files-empty pv-files-empty-button"
+          onClick={() => inputRef.current?.click()}
+        >
+          <strong>{touch ? "Tap to add a photo or file" : "Add or paste a photo or file"}</strong>
+          <span>
+            {touch
+              ? "Images, screenshots, PDFs and files — up to 10 MB total."
+              : <>Click to choose, drop here, or press <kbd>{pasteShortcut()}</kbd> anywhere — up to 10 MB total.</>}
+          </span>
+        </button>
       ))}
 
       {hasItems && (

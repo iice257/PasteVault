@@ -101,7 +101,7 @@ export default async function handler(req, res) {
         return json(res, 400, { error: "Invalid file size.", reason: "bad_size" });
       }
       if (size > maxCipherBytes) {
-        return json(res, 413, { error: "Files can be up to 5 MB.", reason: "too_large" });
+        return json(res, 413, { error: "Images and files can be up to 10 MB.", reason: "too_large" });
       }
       await assertWritable(req, body.clipboardId);
       const ticket = await adapter.reserve({ clipboardId: body.clipboardId, size });

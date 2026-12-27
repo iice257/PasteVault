@@ -2,7 +2,7 @@ import { expireOptions, expiryTime, expireMs, isDetached, readShareState, rememb
 
 import { normalizeAttachments } from "../files/attachments.js";
 export const appVersion = 2;
-export const maxImportBytes = 5 * 1024 * 1024;
+export const maxImportBytes = 10 * 1024 * 1024;
 export const maxImportFiles = 20;
 export const maxImportTotalBytes = 20 * 1024 * 1024;
 export const storageBudgetBytes = 10 * 1024 * 1024;
@@ -281,7 +281,7 @@ export function hydrateClipboard(clipboardId) {
         selectedId: null,
         draftTitle: "",
         draftContent: "",
-        format: "JSON",
+        format: "Plain text",
         locked: true,
         protection: record.protection,
         error: "",
@@ -299,7 +299,7 @@ export function hydrateClipboard(clipboardId) {
       selectedId: selected?.id ?? null,
       draftTitle: selected?.title ?? "",
       draftContent: selected?.content ?? "",
-      format: selected?.format ?? "JSON",
+      format: selected?.format ?? "Plain text",
       locked: false,
       protection: null,
       error: "",

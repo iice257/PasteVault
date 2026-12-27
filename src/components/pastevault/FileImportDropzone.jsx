@@ -3,11 +3,12 @@ import { FileUp, LoaderCircle, Plus } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 const textAccept = ".txt,.text,.json,.md,.env,.bash,.sh,.csv,.js,.jsx,.ts,.tsx,.py,.sql,.html,.css,.xml,.yaml,.yml,.log,text/*,application/json";
-const textHint = "Text, code, JSON, Markdown, CSV and PasteVault exports; up to 5MB each";
+const textHint = "Text, notes, code, JSON and PasteVault exports; up to 10 MB each";
 
 export function FileImportDropzone({
   accept = textAccept,
   hint = textHint,
+  label = "Drop files or browse",
   busyLabel = "Importing files...",
   inputRef,
   onFiles,
@@ -83,7 +84,7 @@ export function FileImportDropzone({
       >
         <Icon className={disabled ? "pv-spin" : ""} size={compact ? 22 : 30} />
         <span>
-          <strong>{disabled ? busyLabel : dragging ? "Release to import" : "Drop files or browse"}</strong>
+          <strong>{disabled ? busyLabel : dragging ? "Release to add" : label}</strong>
           <em>{hint}</em>
         </span>
       </button>

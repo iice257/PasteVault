@@ -32,14 +32,14 @@ try {
     throw error;
   });
   await deviceB.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
-  await deviceB.getByRole("button", { name: /join with a code/i }).click();
-  const dialogB = deviceB.getByRole("dialog", { name: "Pair a device" });
+  await deviceB.getByRole("button", { name: /pair code/i }).click();
+  const dialogB = deviceB.getByRole("dialog", { name: "Pair code" });
   await dialogB.waitFor();
   if (await dialogB.getByRole("tab").count()) {
-    throw new Error("Landing join dialog should not offer a Show code tab without a clipboard.");
+    throw new Error("Landing join dialog should not offer a Show pair code tab without a clipboard.");
   }
 
-  const input = dialogB.getByLabel("Pairing code");
+  const input = dialogB.getByLabel("Pair code");
   await input.fill("ab");
   await input.press("Enter");
   await dialogB.getByText(/enter the 6-character code/i).waitFor();
@@ -50,9 +50,9 @@ try {
 
   // The code is single use.
   await deviceB.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
-  await deviceB.getByRole("button", { name: /join with a code/i }).click();
-  const reuse = deviceB.getByRole("dialog", { name: "Pair a device" });
-  await reuse.getByLabel("Pairing code").fill(shownCode);
+  await deviceB.getByRole("button", { name: /pair code/i }).click();
+  const reuse = deviceB.getByRole("dialog", { name: "Pair code" });
+  await reuse.getByLabel("Pair code").fill(shownCode);
   await reuse.getByRole("button", { name: "Join clipboard" }).click();
   await reuse.getByText(/invalid or has expired/i).waitFor();
 
@@ -60,7 +60,7 @@ try {
   await reuse.getByRole("button", { name: "Scan QR" }).click();
   await reuse.locator(".pv-pair-scanner video").waitFor();
   await reuse.getByRole("button", { name: "Stop camera" }).click();
-  await reuse.getByLabel("Pairing code").waitFor();
+  await reuse.getByLabel("Pair code").waitFor();
 
   // Browsers without BarcodeDetector load the jsQR fallback and still start the camera.
   const legacy = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
@@ -71,8 +71,8 @@ try {
     delete window.BarcodeDetector;
   });
   await legacy.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
-  await legacy.getByRole("button", { name: /join with a code/i }).click();
-  const legacyDialog = legacy.getByRole("dialog", { name: "Pair a device" });
+  await legacy.getByRole("button", { name: /pair code/i }).click();
+  const legacyDialog = legacy.getByRole("dialog", { name: "Pair code" });
   await legacyDialog.getByRole("button", { name: "Scan QR" }).click();
   await legacyDialog.locator(".pv-pair-scanner video").waitFor();
   await legacy.waitForTimeout(800);
@@ -86,7 +86,7 @@ try {
   await reuse.waitFor({ state: "detached" });
 
   // Mobile layout has no horizontal overflow with the dialog open.
-  await deviceB.getByRole("button", { name: /join with a code/i }).click();
+  await deviceB.getByRole("button", { name: /pair code/i }).click();
   const overflow = await deviceB.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (overflow > 0) throw new Error(`Pairing dialog overflows the mobile viewport by ${overflow}px.`);
 
