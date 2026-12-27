@@ -31,11 +31,11 @@ try {
   await deviceA.goto(`${baseUrl}/clip/${boardId}`, { waitUntil: "networkidle" });
 
   // Paste first: the empty state leads with it and states the privacy promise.
-  await panel(deviceA).getByText("Paste an image or file").waitFor();
-  await panel(deviceA).getByText(/Encrypted before it leaves your device\. Up to 5 MB, kept for 7 days\./).waitFor();
+  await panel(deviceA).getByText("Add or paste a photo or file").waitFor();
+  await panel(deviceA).getByText(/Encrypted on your device\. Up to 10 MB total, kept for 7 days\./).waitFor();
 
   // Attach with the file picker.
-  await panel(deviceA).getByLabel("Attach files").setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: png });
+  await panel(deviceA).getByLabel("Attach photos or files").setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: png });
   await row(deviceA, "shot.png").getByText(/days left/).waitFor({ timeout: 15000 });
   await row(deviceA, "shot.png").getByText(/7 days left|6 days left/).waitFor();
 
@@ -64,7 +64,7 @@ try {
   // An unsaved draft survives attaching a file.
   const draft = '{"unsaved":"draft that must survive"}';
   await editor(deviceA).fill(draft);
-  await panel(deviceA).getByLabel("Attach files").setInputFiles({
+  await panel(deviceA).getByLabel("Attach photos or files").setInputFiles({
     name: "terms.docx",
     mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     buffer: document
@@ -73,26 +73,26 @@ try {
   assert.equal(await editor(deviceA).inputValue(), draft, "unsaved text is kept when a file is attached");
 
   // Too large: refused with a specific message, nothing uploaded.
-  await panel(deviceA).getByLabel("Attach files").setInputFiles({
+  await panel(deviceA).getByLabel("Attach photos or files").setInputFiles({
     name: "big.bin",
     mimeType: "application/octet-stream",
-    buffer: Buffer.alloc(5 * 1024 * 1024 + 1, 1)
+    buffer: Buffer.alloc(10 * 1024 * 1024 + 1, 1)
   });
-  await row(deviceA, "big.bin").getByText(/over 5 MB/).waitFor();
+  await row(deviceA, "big.bin").getByText(/over 10 MB/).waitFor();
   await row(deviceA, "big.bin").getByRole("button", { name: /Dismiss big\.bin/ }).click();
   await row(deviceA, "big.bin").waitFor({ state: "detached" });
 
   // A failed upload offers Retry on the row, and it works once the network is back.
   await deviceA.route("**/api/file/ticket", (route) => route.abort());
-  await panel(deviceA).getByLabel("Attach files").setInputFiles({ name: "retry.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(900, 5) });
+  await panel(deviceA).getByLabel("Attach photos or files").setInputFiles({ name: "retry.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(900, 5) });
   await row(deviceA, "retry.pdf").getByText(/Could not reach the server/).waitFor();
   await deviceA.unroute("**/api/file/ticket");
   await row(deviceA, "retry.pdf").getByRole("button", { name: "Retry retry.pdf" }).click();
   await row(deviceA, "retry.pdf").getByText(/days left/).waitFor({ timeout: 15000 });
 
   // Two files attached back to back both survive (their saves are queued, not overwritten).
-  await panel(deviceA).getByLabel("Attach files").setInputFiles({ name: "quick-one.png", mimeType: "image/png", buffer: png });
-  await panel(deviceA).getByLabel("Attach files").setInputFiles({ name: "quick-two.png", mimeType: "image/png", buffer: png });
+  await panel(deviceA).getByLabel("Attach photos or files").setInputFiles({ name: "quick-one.png", mimeType: "image/png", buffer: png });
+  await panel(deviceA).getByLabel("Attach photos or files").setInputFiles({ name: "quick-two.png", mimeType: "image/png", buffer: png });
   await row(deviceA, "quick-one.png").getByText(/days left/).waitFor({ timeout: 15000 });
   await row(deviceA, "quick-two.png").getByText(/days left/).waitFor({ timeout: 15000 });
 

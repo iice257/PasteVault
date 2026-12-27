@@ -3811,40 +3811,43 @@ a {
   z-index: 40;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   margin-left: 14px;
-  border: 0;
-  border-left: 1px solid var(--line);
-  background: transparent;
-  padding: 2px 0 2px 14px;
-  color: var(--ink);
+  border: 1px solid rgba(24, 199, 192, 0.42);
+  border-radius: 999px;
+  background: rgba(24, 199, 192, 0.08);
+  padding: 5px 15px 5px 12px;
+  color: #075f5b;
   font: inherit;
-  font-weight: 700;
+  font-size: 0.78em;
+  font-weight: 760;
   cursor: pointer;
-  vertical-align: baseline;
-  transition: opacity 160ms ease;
+  vertical-align: middle;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 
 .pv-join-link svg {
   flex: 0 0 auto;
+  color: #0a8c87;
 }
 
 .pv-join-link:hover {
-  opacity: 0.7;
+  border-color: rgba(24, 199, 192, 0.72);
+  background: rgba(24, 199, 192, 0.16);
+  transform: translateY(-1px);
 }
 
 .pv-join-link:focus-visible {
   outline: 2px solid var(--teal);
-  outline-offset: 4px;
-  border-radius: 8px;
+  outline-offset: 3px;
 }
 
 @media (max-width: 520px) {
   .pv-join-link {
-    display: flex;
-    margin: 8px auto 0;
-    border-left: 0;
-    padding: 2px 0;
+    display: inline-flex;
+    margin: 12px auto 0;
+    padding: 7px 16px;
+    font-size: 15px;
   }
 }
 
@@ -4225,4 +4228,237 @@ a {
 
 .pv-sync-pill.is-readonly {
   gap: 0;
+}
+
+/* Visible workspace identity (editable name + clipboard ID + live pair code) */
+.pv-workbench-identity {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pv-workbench-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pv-workbench-title-row h1 {
+  margin: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.pv-workbench-name-input {
+  width: min(440px, 46vw);
+  min-width: 0;
+  border: 1px solid rgba(24, 199, 192, 0.55);
+  border-radius: 10px;
+  background: var(--pv-panel, #ffffff);
+  color: var(--ink);
+  padding: 4px 10px;
+  font: inherit;
+  font-size: clamp(24px, 2vw, 32px);
+  font-weight: 860;
+  letter-spacing: -0.03em;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(24, 199, 192, 0.14);
+}
+
+.pv-inline-edit-btn {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--pv-border, rgba(15, 23, 42, 0.1));
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pv-muted, #667085);
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.pv-inline-edit-btn:hover {
+  border-color: rgba(24, 199, 192, 0.45);
+  background: rgba(24, 199, 192, 0.08);
+  color: var(--ink);
+}
+
+.pv-identity-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pv-identity-pair-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pv-identity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  border: 1px solid var(--pv-border, rgba(15, 23, 42, 0.11));
+  border-radius: 999px;
+  background: var(--pv-panel-2, rgba(15, 23, 42, 0.03));
+  padding: 0 11px;
+  color: var(--pv-muted, #566074);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.pv-identity-chip strong {
+  color: var(--ink);
+  font-family: "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pv-identity-chip:hover {
+  border-color: rgba(15, 23, 42, 0.24);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.pv-identity-chip.is-pair {
+  border-color: rgba(24, 199, 192, 0.38);
+  background: rgba(24, 199, 192, 0.09);
+  color: #087a76;
+}
+
+.pv-identity-chip.is-pair strong {
+  color: #065f5b;
+  letter-spacing: 0.07em;
+}
+
+.pv-identity-chip.is-pair:hover {
+  border-color: rgba(24, 199, 192, 0.72);
+  background: rgba(24, 199, 192, 0.16);
+}
+
+.pv-identity-chip.is-muted {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.pv-identity-qr-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  border: 1px solid rgba(24, 199, 192, 0.32);
+  border-radius: 999px;
+  background: transparent;
+  padding: 0 10px;
+  color: #087a76;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 760;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.pv-identity-qr-btn:hover {
+  border-color: rgba(24, 199, 192, 0.68);
+  background: rgba(24, 199, 192, 0.12);
+}
+
+.theme-dark .pv-identity-chip {
+  border-color: rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.theme-dark .pv-identity-chip.is-pair {
+  border-color: rgba(45, 212, 191, 0.34);
+  background: rgba(20, 184, 166, 0.16);
+  color: #99f6e4;
+}
+
+.theme-dark .pv-identity-chip.is-pair strong,
+.theme-dark .pv-identity-qr-btn {
+  color: #5eead4;
+}
+
+.theme-dark .pv-identity-qr-btn {
+  border-color: rgba(45, 212, 191, 0.3);
+}
+
+/* Labeled Paste & Copy actions inside the editor toolbar (mobile; desktop uses the workbench header bar) */
+.pv-code-toolbar > button.pv-code-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 36px;
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.88);
+  padding: 0 12px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 720;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.pv-code-toolbar > button.pv-code-action:hover {
+  border-color: rgba(15, 23, 42, 0.24);
+  background: #ffffff;
+}
+
+.pv-code-toolbar > button.pv-code-action.is-paste {
+  border-color: rgba(24, 199, 192, 0.44);
+  background: rgba(24, 199, 192, 0.11);
+  color: #075f5b;
+}
+
+.pv-code-toolbar > button.pv-code-action.is-paste:hover {
+  border-color: rgba(24, 199, 192, 0.72);
+  background: rgba(24, 199, 192, 0.2);
+}
+
+.theme-dark .pv-code-toolbar > button.pv-code-action {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f7f9fc;
+}
+
+.theme-dark .pv-code-toolbar > button.pv-code-action.is-paste {
+  border-color: rgba(45, 212, 191, 0.38);
+  background: rgba(20, 184, 166, 0.18);
+  color: #5eead4;
+}
+
+@media (min-width: 761px) {
+  .pv-code-toolbar > button.pv-code-action {
+    display: none;
+  }
+
+  .pv-code-highlight,
+  .pv-code-surface textarea {
+    padding-right: 172px;
+  }
+}
+
+.pv-code-surface textarea::placeholder {
+  color: #8a94a6;
+  opacity: 1;
+}
+
+.theme-dark .pv-code-surface textarea::placeholder {
+  color: rgba(255, 255, 255, 0.4);
 }

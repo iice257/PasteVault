@@ -112,6 +112,24 @@
   font-size: 13px;
 }
 
+.pv-files-empty-button {
+  width: 100%;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.pv-files-empty-button:hover {
+  border-color: rgba(24, 199, 192, 0.65);
+  background: color-mix(in srgb, var(--teal) 5%, transparent);
+}
+
+.pv-files-empty-button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
 .pv-files-empty strong {
   color: var(--ink);
   font-size: 16px;
@@ -258,8 +276,8 @@
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 46px;
-  height: 46px;
+  width: 52px;
+  height: 52px;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--tone) 38%, transparent);
   border-radius: 12px;

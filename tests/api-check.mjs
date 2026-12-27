@@ -427,7 +427,7 @@ console.log("api pairing checks passed");
   assert.equal((await post("/api/file/ticket", { clipboardId: "../x", size: 100 }, "10.1.0.2")).status, 400);
   assert.equal((await post("/api/file/ticket", { clipboardId: clip, size: 5 }, "10.1.0.2")).status, 400, "smaller than a GCM tag");
   assert.equal((await post("/api/file/ticket", { clipboardId: clip, size: 1.5 }, "10.1.0.2")).status, 400);
-  assert.equal((await post("/api/file/ticket", { clipboardId: clip, size: cipherSize(5 * 1024 * 1024) + 1 }, "10.1.0.2")).status, 413, "over 5 MB");
+  assert.equal((await post("/api/file/ticket", { clipboardId: clip, size: cipherSize(10 * 1024 * 1024) + 1 }, "10.1.0.2")).status, 413, "over 10 MB");
   assert.equal((await call({ method: "POST", path: "/api/file/ticket", body: "{}", ip: "10.1.0.2", headers: { "content-type": "text/plain" } })).status, 415);
   assert.equal((await call({ path: "/api/file/ticket", ip: "10.1.0.2" })).status, 405);
   assert.equal((await call({ path: "/api/file/nope/x/y", ip: "10.1.0.2" })).status, 404);
@@ -436,12 +436,12 @@ console.log("api pairing checks passed");
   assert.equal((await call({ method: "DELETE", path: `/api/file/${clip}/${ticket.body.fileId}` })).status, 200);
   assert.equal((await call({ path: `/api/file/${clip}/${ticket.body.fileId}` })).status, 404, "deleted files are gone");
 
-  // per-clipboard byte quota: four 5 MB files fit, the fifth does not
+  // per-clipboard byte quota: two 4 MB files fit under 10 MB total, a third 4 MB file does not
   const quotaClip = `files-quota-${Date.now()}`;
-  for (let index = 0; index < 4; index += 1) {
-    assert.equal((await post("/api/file/ticket", { clipboardId: quotaClip, size: cipherSize(5 * 1024 * 1024) }, "10.1.0.3")).status, 200);
+  for (let index = 0; index < 2; index += 1) {
+    assert.equal((await post("/api/file/ticket", { clipboardId: quotaClip, size: cipherSize(4 * 1024 * 1024) }, "10.1.0.3")).status, 200);
   }
-  const overQuota = await post("/api/file/ticket", { clipboardId: quotaClip, size: cipherSize(5 * 1024 * 1024) }, "10.1.0.3");
+  const overQuota = await post("/api/file/ticket", { clipboardId: quotaClip, size: cipherSize(4 * 1024 * 1024) }, "10.1.0.3");
   assert.equal(overQuota.status, 422);
   assert.equal(overQuota.body.reason, "clipboard_quota");
 

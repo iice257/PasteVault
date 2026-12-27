@@ -1,12 +1,41 @@
-import { AlertTriangle, CheckCircle2, ClipboardCopy, Eye, LoaderCircle, RotateCcw, Save, ToggleLeft, ToggleRight } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardCopy,
+  ClipboardPaste,
+  Copy,
+  Eye,
+  LoaderCircle,
+  Pencil,
+  QrCode,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  ToggleLeft,
+  ToggleRight
+} from "lucide-react";
 import { describeSaveStatus } from "../../features/clipboard/save-status";
 import { ActionButton } from "./ActionButton";
 import { CodeBlockEditor } from "./CodeBlockEditor";
 import { MetadataRow } from "./MetadataRow";
 import { OverflowMenu } from "./OverflowMenu";
 
+function formatPairCode(code) {
+  if (!code) return "";
+  return code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
+}
+
 export function ClipboardEditor({
   clipboardId,
+  rawClipboardId,
+  editingName = false,
+  onEditingNameChange,
+  onNameChange,
+  onCopyId,
+  livePairing = null,
+  onCopyPairCode,
+  onRefreshPairCode,
+  onOpenPair,
   title,
   content,
   format,
@@ -22,6 +51,7 @@ export function ClipboardEditor({
   onContentChange,
   onFormatChange,
   onCopy,
+  onPaste,
   onFormat,
   onSave,
   onRename,
@@ -35,6 +65,9 @@ export function ClipboardEditor({
   const AutosaveIcon = autosaveEnabled ? ToggleRight : ToggleLeft;
   const status = describeSaveStatus(syncStatus, { autosaveEnabled, conflict: Boolean(conflict) });
   const StatusIcon = status.tone === "conflict" ? AlertTriangle : status.tone === "pending" ? LoaderCircle : CheckCircle2;
+  const pairExpired = livePairing?.status === "expired";
+  const displayPairCode = livePairing?.status === "ready" ? formatPairCode(livePairing.code) : "";
+
   // One status for the whole editor: what happened to the last change, plus the autosave switch.
   const statusPill = readOnly ? (
     <div className="pv-sync-pill is-readonly">
@@ -65,8 +98,108 @@ export function ClipboardEditor({
   return (
     <section className="pv-workbench vault-clipboard-card editor-card">
       <header className="pv-workbench-head vault-card-head">
-        <div>
-          <h1>{clipboardId}</h1>
+        <div className="pv-workbench-identity">
+          <div className="pv-workbench-title-row">
+            {editingName && onNameChange ? (
+              <input
+                className="pv-workbench-name-input"
+                value={clipboardId}
+                aria-label="Clipboard name"
+                maxLength={42}
+                autoFocus
+                onChange={(event) => onNameChange(event.target.value)}
+                onBlur={() => onEditingNameChange?.(false)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === "Escape") {
+                    event.currentTarget.blur();
+                  }
+                }}
+              />
+            ) : (
+              <h1
+                onClick={onEditingNameChange ? () => onEditingNameChange(true) : undefined}
+                title={onEditingNameChange ? "Click to rename this clipboard" : undefined}
+              >
+                {clipboardId}
+              </h1>
+            )}
+            {onEditingNameChange && !editingName && (
+              <button
+                className="pv-inline-edit-btn"
+                type="button"
+                aria-label="Rename clipboard"
+                title="Rename clipboard"
+                onClick={() => onEditingNameChange(true)}
+              >
+                <Pencil size={15} />
+              </button>
+            )}
+          </div>
+
+          {(rawClipboardId || onOpenPair) && (
+            <div className="pv-identity-strip" aria-label="Clipboard ID and pair code">
+              {rawClipboardId && (
+                <button
+                  className="pv-identity-chip"
+                  type="button"
+                  onClick={onCopyId}
+                  title="Copy clipboard ID"
+                >
+                  <span>ID</span>
+                  <strong>{rawClipboardId}</strong>
+                  <Copy size={12} aria-hidden="true" />
+                </button>
+              )}
+
+              {displayPairCode ? (
+                <div className="pv-identity-pair-group">
+                  <button
+                    className="pv-identity-chip is-pair"
+                    type="button"
+                    onClick={onCopyPairCode}
+                    title="Click to copy pair code for another device"
+                  >
+                    <span>Pair code</span>
+                    <strong>{displayPairCode}</strong>
+                    <Copy size={12} aria-hidden="true" />
+                  </button>
+                  {onOpenPair && (
+                    <button
+                      className="pv-identity-qr-btn"
+                      type="button"
+                      onClick={onOpenPair}
+                      aria-label="Show QR code"
+                      title="Show QR code"
+                    >
+                      <QrCode size={14} />
+                      <span>QR</span>
+                    </button>
+                  )}
+                </div>
+              ) : livePairing?.status === "loading" ? (
+                <span className="pv-identity-chip is-muted" role="status">
+                  <span>Pair code</span>
+                  <strong>…</strong>
+                </span>
+              ) : (
+                <div className="pv-identity-pair-group">
+                  {pairExpired && onRefreshPairCode ? (
+                    <button className="pv-identity-chip is-pair" type="button" onClick={onRefreshPairCode}>
+                      <RefreshCw size={12} />
+                      <span>New pair code</span>
+                    </button>
+                  ) : null}
+                  {onOpenPair && (
+                    <button className="pv-identity-chip is-pair" type="button" onClick={onOpenPair}>
+                      <QrCode size={13} />
+                      <span>Pair code</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           <MetadataRow bytes={stats.bytes} characters={stats.characters} lines={stats.lines} format={format} passwordLabel={passwordLabel} />
         </div>
         <div className="pv-workbench-status">
@@ -78,8 +211,11 @@ export function ClipboardEditor({
             {statusPill}
           </div>
           <div className="pv-workbench-actions vault-card-actions">
-            {!readOnly && <ActionButton icon={Save} variant="primary" compact onClick={onSave}>Save</ActionButton>}
+            {!readOnly && onPaste && (
+              <ActionButton icon={ClipboardPaste} variant="primary" compact onClick={onPaste}>Paste</ActionButton>
+            )}
             <ActionButton icon={ClipboardCopy} variant={readOnly ? "primary" : undefined} compact onClick={onCopy}>Copy</ActionButton>
+            {!readOnly && <ActionButton icon={Save} compact onClick={onSave}>Save</ActionButton>}
             <OverflowMenu readOnly={readOnly} onRename={onRename} onDuplicate={onDuplicate} onExport={onExport} onDelete={onDelete} onClear={onClear} onNewClip={onNewClip} onCopyLatest={onCopyLatest} />
           </div>
         </div>
@@ -90,6 +226,7 @@ export function ClipboardEditor({
         format={format}
         onFormatChange={onFormatChange}
         onCopy={onCopy}
+        onPaste={readOnly ? undefined : onPaste}
         onFormat={onFormat}
         readonly={readOnly}
       />

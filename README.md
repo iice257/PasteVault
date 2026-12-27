@@ -15,7 +15,7 @@ No account. Your clipboard is a link. Lock it with a password and even the serve
 - **One link, one clipboard.** The first paste creates it; clips stay until you delete them
 - **Pair a device in seconds.** Show a QR code and a one-time 6-character code, then scan or type it on the other device
 - **Near-realtime sync.** Changes appear on your other devices within seconds, and instantly when you switch back to the tab
-- **Encrypted files and images.** Paste, attach or drop a file (up to 5 MB, kept 7 days). It is encrypted on your device before upload, and previews decrypt locally: images, video, audio, PDF, and text/code with auto-detected language and a formatted view
+- **Encrypted photos and files.** Paste, attach or drop photos or files (up to 10 MB single or total, kept 7 days). They are encrypted on your device before upload, and previews decrypt locally: images, video, audio, PDF, and text/code with auto-detected language and a formatted view
 - **Copy in one tap**, read straight from the system clipboard, share a single clip by link
 - **Import and export** text/code files and full JSON history, with per-file validation
 - **Installable** as a PWA
@@ -31,7 +31,7 @@ Open **Options → Pair device** on any clipboard.
 
 - The **QR code** is generated in the browser (no external service) and opens the clipboard directly.
 - The **6-character code** is single use and expires after 10 minutes. It uses an alphabet without look-alike characters (no `0/O`, `1/I/L`) and the lookup endpoint is rate limited.
-- On the other device choose **Join with a code** on the landing page, then type the code or tap **Scan QR**. Scanning uses the native `BarcodeDetector` where it exists and falls back to a lazy-loaded `jsQR` decoder in browsers without it. If the camera is blocked you can always type the code.
+- On the other device choose **Pair code** on the landing page, then type the code or tap **Scan QR**. Scanning uses the native `BarcodeDetector` where it exists and falls back to a lazy-loaded `jsQR` decoder in browsers without it. If the camera is blocked you can always type the code.
 
 A code only hands out the clipboard link, which is already the secret for an unlocked clipboard. A password-protected clipboard still asks for its password on the new device.
 

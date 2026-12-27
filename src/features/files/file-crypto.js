@@ -30,7 +30,7 @@ async function importKey(keyBase64, usages) {
 export async function encryptFile(bytes, attachmentId) {
   const plain = bytes instanceof Uint8Array ? bytes : new Uint8Array(await bytes.arrayBuffer());
   if (plain.length === 0) throw new FileCryptoError("That file is empty.", "empty");
-  if (plain.length > maxFileBytes) throw new FileCryptoError("That file is over 5 MB.", "too-large");
+  if (plain.length > maxFileBytes) throw new FileCryptoError("That file is over 10 MB.", "too-large");
 
   const rawKey = crypto.getRandomValues(new Uint8Array(keyBytes));
   const iv = crypto.getRandomValues(new Uint8Array(ivBytes));

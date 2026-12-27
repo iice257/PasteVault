@@ -59,8 +59,15 @@
   }
 
   .pv-mobile-hero .pv-logo {
+    flex: 0 1 auto;
+    min-width: 0;
     margin: 0;
-    font-size: 21px;
+    font-size: 19px;
+  }
+
+  .pv-mobile-hero .pv-logo img {
+    max-width: 118px;
+    height: auto;
   }
 
   .pv-mobile-hero .pv-logo span {
@@ -151,14 +158,36 @@
     align-items: center;
     flex: 0 0 auto;
     justify-content: flex-end;
-    gap: 6px;
+    gap: 5px;
     width: auto;
     min-width: 0;
     margin: 0 0 0 auto;
     padding: 0;
   }
 
-  .pv-mobile-actions .pv-action span {
+  .pv-mobile-actions .pv-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    gap: 5px;
+    border-radius: 999px;
+    padding: 0 11px;
+    background: var(--m-surface);
+    font-size: 12.5px;
+    font-weight: 760;
+    box-shadow: none;
+  }
+
+  .pv-mobile-actions .pv-action.pv-action-primary {
+    background: linear-gradient(135deg, #2e323b, #050608);
+    color: #ffffff;
+  }
+
+  .pv-mobile-actions .pv-action:not(.pv-action-primary) span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -168,25 +197,16 @@
     white-space: nowrap;
   }
 
-  .pv-mobile-actions .pv-action {
-    display: grid;
-    place-items: center;
-    flex: 0 0 auto;
-    width: 40px;
-    min-width: 40px;
-    height: 40px;
-    min-height: 40px;
+  .pv-mobile-actions .pv-action:not(.pv-action-primary) {
+    width: 36px;
     gap: 0;
-    border-radius: 999px;
     padding: 0;
-    background: var(--m-surface);
     font-size: 0;
-    box-shadow: none;
   }
 
   .pv-mobile-actions .pv-action svg {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
   }
 
   /* ---------- Section switcher: sticks under the notch while the page scrolls ---------- */
@@ -259,15 +279,21 @@
     font-size: 14px;
   }
 
-  /* Copy and Format stay reachable; they just need a real touch target. */
+  /* Paste and Copy stay inline, labeled, and easy to tap on phones. */
   .pv-code-toolbar > button[aria-label="Copy editor content"] {
-    display: grid;
+    display: inline-flex;
   }
 
-  .pv-code-toolbar > button:not(.pv-language-trigger) {
+  .pv-code-toolbar > button:not(.pv-language-trigger):not(.pv-code-action) {
     width: 40px;
     height: 40px;
     border-radius: 10px;
+  }
+
+  .pv-code-toolbar > button.pv-code-action {
+    height: 38px;
+    padding: 0 12px;
+    font-size: 13px;
   }
 
   .code-box,

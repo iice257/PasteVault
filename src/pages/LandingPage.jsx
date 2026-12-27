@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Clipboard, DatabaseZap, KeyRound, QrCode } from "lucide-react";
+import { ArrowRight, Clipboard, ClipboardPaste, DatabaseZap, KeyRound, QrCode } from "lucide-react";
 import { ActionButton } from "../components/pastevault/ActionButton";
 import { AppLogo } from "../components/pastevault/AppLogo";
 import { FileImportDropzone } from "../components/pastevault/FileImportDropzone";
@@ -20,17 +20,18 @@ import {
   detectFormat
 } from "../features/clipboard/clipboard-store";
 import { parseClipboardTarget } from "../features/clipboard/pairing";
+import { readSystemClipboard } from "../features/clipboard/system-clipboard";
 import { checkAttachable, deleteRemoteFile, uploadAttachment } from "../features/files/file-transfer";
 import { maxFileBytes } from "../features/files/limits";
 import { attachSpotlight, useLandingPointerFx, useRevealOnScroll } from "../features/landing/landing-fx";
 
 const steps = [
-  ["01", "Paste", "Text, code, JSON, links. Or drop a file and it is encrypted before it leaves your browser."],
-  ["02", "Vault", "It lands on a clipboard link of its own, with an optional password."],
-  ["03", "Open", "Scan the QR or type the code on another device. It is there in seconds."]
+  ["01", "Paste", "Paste text, links, or notes — or add photos and files up to 10 MB total."],
+  ["02", "Share", "Your clipboard gets its own private link and a 6-character pair code automatically."],
+  ["03", "Open", "Enter the pair code or scan the QR on your other device. Everything shows up in seconds."]
 ];
 
-const proof = ["Encrypted files", "QR pairing", "One-time codes", "JSON formatting", "Code previews", "Deep links", "Keyboard save"];
+const proof = ["Photos & files up to 10 MB", "Pair code & QR", "Instant sync", "One-tap paste", "Optional password", "No sign-up", "Works on any device"];
 
 export default function LandingPage() {
   const rootRef = useRef(null);
@@ -206,6 +207,26 @@ export default function LandingPage() {
     }
   }, [createClipboard]);
 
+  const handlePasteButton = useCallback(async () => {
+    if (importing) return;
+    setError("");
+    try {
+      const { files, text } = await readSystemClipboard();
+      if (files.length) {
+        void handleFiles(files);
+        return;
+      }
+      if (text.trim()) {
+        setEntry(text);
+        openClipboard(text);
+        return;
+      }
+      setError("Your clipboard is empty. Copy some text or an image first.");
+    } catch {
+      setError("Allow clipboard paste in your browser, or paste directly into the box below.");
+    }
+  }, [handleFiles, importing, openClipboard]);
+
   // Paste works anywhere on the page, not just inside the field. Copied images and files attach.
   const handleFilesRef = useRef(handleFiles);
   const importingRef = useRef(false);
@@ -268,7 +289,7 @@ export default function LandingPage() {
           Paste once. Open anywhere.
           <button className="pv-join-link" type="button" onClick={() => setPairOpen(true)}>
             <QrCode size={16} />
-            Join with a code
+            Pair code
           </button>
         </p>
         <form
@@ -285,7 +306,7 @@ export default function LandingPage() {
             value={entry}
             aria-label="Paste text or enter a clipboard link"
             autoComplete="off"
-            placeholder="Paste something or enter a clipboard link"
+            placeholder="Paste text, a link, or tap Paste"
             onChange={(event) => setEntry(event.target.value)}
             onPaste={(event) => {
               const pastedFiles = Array.from(event.clipboardData.files ?? []);
@@ -302,6 +323,16 @@ export default function LandingPage() {
               }
             }}
           />
+          <button
+            className="pv-landing-paste-btn"
+            type="button"
+            disabled={importing}
+            onClick={() => void handlePasteButton()}
+            title="Paste text or a copied image straight from your clipboard"
+          >
+            <ClipboardPaste size={18} />
+            <span>Paste</span>
+          </button>
           <ActionButton variant="primary" type="submit">
             {entry.trim() ? "Create clipboard" : "Open workspace"}
             <ArrowRight size={24} />
@@ -314,8 +345,9 @@ export default function LandingPage() {
           onFiles={handleFiles}
           disabled={importing}
           accept=""
-          hint="Images, PDFs, text and code. Files are encrypted before upload. Up to 5 MB each."
-          busyLabel={status ? "Encrypting..." : "Importing files..."}
+          label="Add photos or files"
+          hint="Images, screenshots, PDFs and files. Encrypted on your device — up to 10 MB total."
+          busyLabel={status ? "Encrypting..." : "Adding files..."}
           className="pv-landing-dropzone"
           active={heroDragging}
           plusIcon
@@ -328,8 +360,8 @@ export default function LandingPage() {
       </main>
       <section className="pv-landing-section pv-landing-feature" id="how-it-works">
         <div className="pv-landing-feature-copy" data-reveal>
-          <span className="pv-eyebrow">Link-first clipboard</span>
-          <h2>Paste something. Get a clipboard URL. Move on.</h2>
+          <span className="pv-eyebrow">Simple clipboard</span>
+          <h2>Paste on one device. Open on another. Done.</h2>
         </div>
         <ol className="pv-landing-flow" aria-label="PasteVault workflow">
           {steps.map(([step, title, copy], index) => (
@@ -349,12 +381,12 @@ export default function LandingPage() {
         </article>
         <article data-reveal style={{ "--i": 1 }}>
           <DatabaseZap size={26} />
-          <h2>History without friction</h2>
-          <p>Every clip is kept and searchable by title, content or tag. Import files, export whole boards.</p>
+          <h2>Everything saved in one place</h2>
+          <p>Keep multiple notes, links, and photos up to 10 MB total. Search past clips or download them anytime.</p>
         </article>
       </section>
       <section className="pv-landing-section pv-landing-proof">
-        <h2 data-reveal>Built for the dev tab you keep open all day.</h2>
+        <h2 data-reveal>Move text, links, and photos between devices in seconds.</h2>
         <ul>
           {proof.map((item, index) => (
             <li key={item} data-reveal style={{ "--i": index }}><span>{item}</span></li>
