@@ -3811,19 +3811,23 @@ a {
   z-index: 40;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   margin-left: 14px;
-  border: 1px solid rgba(24, 199, 192, 0.42);
-  border-radius: 999px;
-  background: rgba(24, 199, 192, 0.08);
-  padding: 5px 15px 5px 12px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  padding: 2px 0 2px 14px;
   color: #075f5b;
   font: inherit;
-  font-size: 0.78em;
-  font-weight: 760;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: rgba(24, 199, 192, 0.65);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
   cursor: pointer;
-  vertical-align: middle;
-  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+  vertical-align: baseline;
+  transition: color 160ms ease, text-decoration-color 160ms ease, opacity 160ms ease;
 }
 
 .pv-join-link svg {
@@ -3832,22 +3836,23 @@ a {
 }
 
 .pv-join-link:hover {
-  border-color: rgba(24, 199, 192, 0.72);
-  background: rgba(24, 199, 192, 0.16);
-  transform: translateY(-1px);
+  color: var(--ink);
+  text-decoration-color: #18c7c0;
 }
 
 .pv-join-link:focus-visible {
   outline: 2px solid var(--teal);
-  outline-offset: 3px;
+  outline-offset: 4px;
+  border-radius: 6px;
 }
 
 @media (max-width: 520px) {
   .pv-join-link {
-    display: inline-flex;
-    margin: 12px auto 0;
-    padding: 7px 16px;
-    font-size: 15px;
+    display: flex;
+    width: fit-content;
+    margin: 10px auto 0;
+    border-left: 0;
+    padding: 2px 0;
   }
 }
 
