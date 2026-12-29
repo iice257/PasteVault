@@ -1,4 +1,15 @@
-import { expireOptions, expiryTime, expireMs, isDetached, readShareState, rememberLock } from "./sharing.js";
+import {
+  createLinkKey,
+  expireOptions,
+  expiryTime,
+  expireMs,
+  isDetached,
+  isValidLinkKey,
+  readLinkKey,
+  readShareState,
+  rememberLinkKey,
+  rememberLock
+} from "./sharing.js";
 
 import { normalizeAttachments } from "../files/attachments.js";
 export const appVersion = 2;
@@ -30,11 +41,17 @@ export function normalizeFormat(format) {
   return formatOptions.includes(value) ? value : "Plain text";
 }
 
+// 128-bit random unguessable vault id (22 base64url chars prefixed with pv_).
 export function createVaultId() {
-  const values = new Uint32Array(1);
-  crypto.getRandomValues(values);
-  return String(10000 + (values[0] % 90000));
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  let binary = "";
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return `pv_${btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")}`;
 }
+
+export { createLinkKey, readLinkKey, rememberLinkKey };
 
 export function getClipboardId() {
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
@@ -601,10 +618,42 @@ export function payloadUpdatedAt(payload) {
   return new Date(newestClipTime || Date.now()).toISOString();
 }
 
-export async function buildLinkSyncRecord(clipboardId, payload, metadata = {}) {
+export function base64UrlToArray(value) {
+  const normalized = value.replaceAll("-", "+").replaceAll("_", "/");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  return base64ToArray(padded);
+}
+
+export async function importLinkKey(linkKey) {
+  if (!isValidLinkKey(linkKey)) {
+    const error = new Error("Missing or invalid clipboard link key.");
+    error.code = "missing-key";
+    throw error;
+  }
+  const raw = base64UrlToArray(linkKey);
+  return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+export async function buildLinkSyncRecord(clipboardId, payload, metadata = {}, explicitLinkKey = "") {
+  const timestamp = metadata.updatedAt ?? nowIso();
+  const linkKey = isValidLinkKey(explicitLinkKey) ? explicitLinkKey : readLinkKey(clipboardId);
+  if (linkKey) {
+    const key = await importLinkKey(linkKey);
+    return {
+      version: appVersion,
+      id: clipboardId,
+      contentVersion: Number(metadata.contentVersion) || 1,
+      updatedAt: timestamp,
+      lastSavedAt: metadata.lastSavedAt ?? timestamp,
+      settings: normalizeVaultSettings(metadata.settings),
+      sync: {
+        mode: "key"
+      },
+      encryptedPayload: await encryptValue(payload, key)
+    };
+  }
   const salt = arrayToBase64(crypto.getRandomValues(new Uint8Array(16)));
   const key = await derivePasswordKey(clipboardId, salt);
-  const timestamp = metadata.updatedAt ?? nowIso();
   return {
     version: appVersion,
     id: clipboardId,
@@ -620,7 +669,12 @@ export async function buildLinkSyncRecord(clipboardId, payload, metadata = {}) {
   };
 }
 
-export async function decryptLinkSyncRecord(record) {
+export async function decryptLinkSyncRecord(record, explicitLinkKey = "") {
+  if (record?.sync?.mode === "key") {
+    const linkKey = isValidLinkKey(explicitLinkKey) ? explicitLinkKey : readLinkKey(record.id);
+    const key = await importLinkKey(linkKey);
+    return decryptValue(record.encryptedPayload, key);
+  }
   const key = await derivePasswordKey(record.id, record.sync.salt);
   return decryptValue(record.encryptedPayload, key);
 }

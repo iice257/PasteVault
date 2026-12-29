@@ -6,6 +6,7 @@
 // to a server, and each device keeps the tokens it has been given in its own storage.
 
 const tokenPattern = /^[A-Za-z0-9_-]{16,128}$/;
+const linkKeyPattern = /^[A-Za-z0-9_-]{43}$/;
 const eventName = "pastevault:share";
 
 export const expireOptions = [
@@ -18,6 +19,7 @@ export const expireOptions = [
 const tokenKey = (id) => `pastevault:write-token:${id}`;
 const lockKey = (id) => `pastevault:write-lock:${id}`;
 const detachedKey = (id) => `pastevault:detached:${id}`;
+const linkKeyStorageKey = (id) => `pastevault:link-key:${id}`;
 
 function read(key) {
   try {
@@ -50,6 +52,52 @@ function toBase64Url(bytes) {
 
 export function createWriteToken() {
   return toBase64Url(crypto.getRandomValues(new Uint8Array(24)));
+}
+
+export function createLinkKey() {
+  return toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+export function isValidLinkKey(value) {
+  return typeof value === "string" && linkKeyPattern.test(value);
+}
+
+export function readLinkKey(id) {
+  const stored = read(linkKeyStorageKey(id)) || "";
+  return isValidLinkKey(stored) ? stored : "";
+}
+
+export function rememberLinkKey(id, key) {
+  if (!isValidLinkKey(key)) return;
+  write(linkKeyStorageKey(id), key);
+}
+
+export function linkKeyFromLink(value) {
+  try {
+    const hash = new URL(value, window.location.origin).hash;
+    const key = new URLSearchParams(hash.replace(/^#/, "")).get("k") ?? "";
+    return isValidLinkKey(key) ? key : "";
+  } catch {
+    return "";
+  }
+}
+
+// Keep the link key in localStorage so reloads or ?view=history still decrypt, while preserving #k= in the bar.
+export function absorbLinkKeyFromAddress(id) {
+  const key = linkKeyFromLink(window.location.href);
+  if (key) {
+    rememberLinkKey(id, key);
+    return key;
+  }
+  return readLinkKey(id);
+}
+
+export function buildFragment({ linkKey = "", writeToken = "" } = {}) {
+  const params = new URLSearchParams();
+  if (isValidLinkKey(linkKey)) params.set("k", linkKey);
+  if (tokenPattern.test(writeToken)) params.set("w", writeToken);
+  const serialized = params.toString();
+  return serialized ? `#${serialized}` : "";
 }
 
 export async function hashWriteToken(token) {
@@ -110,12 +158,12 @@ export function subscribeShare(id, listener) {
   };
 }
 
-export function buildViewLink(id) {
-  return `${window.location.origin}/clip/${encodeURIComponent(id)}`;
+export function buildViewLink(id, linkKey = readLinkKey(id)) {
+  return `${window.location.origin}/clip/${encodeURIComponent(id)}${buildFragment({ linkKey })}`;
 }
 
-export function buildEditLink(id, token) {
-  return token ? `${buildViewLink(id)}#w=${token}` : buildViewLink(id);
+export function buildEditLink(id, token, linkKey = readLinkKey(id)) {
+  return `${window.location.origin}/clip/${encodeURIComponent(id)}${buildFragment({ linkKey, writeToken: token })}`;
 }
 
 export function tokenFromLink(value) {
@@ -128,12 +176,15 @@ export function tokenFromLink(value) {
   }
 }
 
-// An edit link carries the token in its fragment. Keep it on this device, then take it out of the address bar.
+// An edit link carries the write token in its fragment. Keep it on this device, then remove only #w=
+// from the address bar so any zero-knowledge #k= key remains intact if the user copies the URL.
 export async function takeTokenFromAddress(id) {
   const token = tokenFromLink(window.location.href);
   if (!token) return false;
   await rememberToken(id, token);
-  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  const linkKey = linkKeyFromLink(window.location.href);
+  if (linkKey) rememberLinkKey(id, linkKey);
+  window.history.replaceState(null, "", window.location.pathname + window.location.search + buildFragment({ linkKey }));
   return true;
 }
 

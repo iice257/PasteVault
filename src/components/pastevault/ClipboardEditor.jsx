@@ -5,6 +5,7 @@ import {
   ClipboardPaste,
   Copy,
   Eye,
+  EyeOff,
   LoaderCircle,
   Pencil,
   QrCode,
@@ -25,6 +26,11 @@ function formatPairCode(code) {
   return code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
 }
 
+function compactId(id) {
+  if (!id || id.length <= 12) return id;
+  return `${id.slice(0, 6)}…${id.slice(-4)}`;
+}
+
 export function ClipboardEditor({
   clipboardId,
   rawClipboardId,
@@ -33,6 +39,8 @@ export function ClipboardEditor({
   onNameChange,
   onCopyId,
   livePairing = null,
+  pairRevealed = false,
+  onTogglePairRevealed,
   onCopyPairCode,
   onRefreshPairCode,
   onOpenPair,
@@ -143,10 +151,10 @@ export function ClipboardEditor({
                   className="pv-identity-chip"
                   type="button"
                   onClick={onCopyId}
-                  title="Copy clipboard ID"
+                  title={`Copy clipboard ID (${rawClipboardId})`}
                 >
                   <span>ID</span>
-                  <strong>{rawClipboardId}</strong>
+                  <strong>{compactId(rawClipboardId)}</strong>
                   <Copy size={12} aria-hidden="true" />
                 </button>
               )}
@@ -157,12 +165,27 @@ export function ClipboardEditor({
                     className="pv-identity-chip is-pair"
                     type="button"
                     onClick={onCopyPairCode}
-                    title="Click to copy pair code for another device"
+                    title={pairRevealed ? "Click to copy pair code" : "Click to copy pair code without showing it on screen"}
+                    aria-label={pairRevealed ? `Copy pair code ${displayPairCode}` : "Copy hidden pair code"}
                   >
                     <span>Pair code</span>
-                    <strong>{displayPairCode}</strong>
+                    <strong className={pairRevealed ? undefined : "is-masked"}>
+                      {pairRevealed ? displayPairCode : "••• •••"}
+                    </strong>
                     <Copy size={12} aria-hidden="true" />
                   </button>
+                  {onTogglePairRevealed && (
+                    <button
+                      className="pv-identity-eye-btn"
+                      type="button"
+                      onClick={onTogglePairRevealed}
+                      aria-pressed={pairRevealed}
+                      aria-label={pairRevealed ? "Hide pair code" : "Reveal pair code"}
+                      title={pairRevealed ? "Hide pair code" : "Reveal pair code"}
+                    >
+                      {pairRevealed ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                  )}
                   {onOpenPair && (
                     <button
                       className="pv-identity-qr-btn"

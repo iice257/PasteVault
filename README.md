@@ -39,7 +39,8 @@ A code only hands out the clipboard link, which is already the secret for an unl
 
 Encryption happens in the browser with **AES-256-GCM**, before anything is synced.
 
-- **Unlocked clipboards** are encrypted for sync with a key derived from the clipboard link id, so only someone with the link can read them.
+- **Unlocked clipboards** use a 128-bit random id and a 256-bit key stored in the URL `#fragment` (`#k=…`), which browsers never send to the server — so only someone with the full link or a one-time pair code can read them.
+- **Pair codes in the header** stay masked (`••• •••`) by default for screen-sharing safety: click to copy without revealing, or tap the eye icon to reveal briefly.
 - **Password-protected clipboards** derive the key from your password with **PBKDF2 (210,000 iterations)** and stay encrypted on the device too. The password never leaves the device.
 - **Sync** stores the encrypted blob in Upstash Redis / Vercel KV. The API rejects anything that isn't an encrypted payload, and caps requests at 1 MB.
 

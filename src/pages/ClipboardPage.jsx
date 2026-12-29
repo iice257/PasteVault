@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   Eye,
+  EyeOff,
   FilePlus2,
   History,
   Keyboard,
@@ -59,6 +60,7 @@ import { useShareState } from "../hooks/useShareState";
 import { createPairingCode } from "../features/clipboard/pairing";
 import { readSystemClipboard } from "../features/clipboard/system-clipboard";
 import {
+  absorbLinkKeyFromAddress,
   buildEditLink,
   buildViewLink,
   createWriteToken,
@@ -152,7 +154,7 @@ import {
 } from "../features/clipboard/vault-sync";
 
 function clipboardTitle(id) {
-  return id.length > 15 ? `${id.slice(0, 12)}...` : id;
+  return id.length > 12 ? `${id.slice(0, 6)}…${id.slice(-4)}` : id;
 }
 
 function clipboardDefaultName(id) {
@@ -177,6 +179,8 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
   const lastRemoteSessionAtRef = useRef(0);
   const remoteSessionFailuresRef = useRef(0);
   const remoteContentFailuresRef = useRef(0);
+  // Absorb any #k= zero-knowledge key from the address bar immediately before remote sync runs.
+  const [linkKey] = useState(() => absorbLinkKeyFromAddress(clipboardId));
   const [initialState] = useState(() => hydrateClipboard(clipboardId));
   const [clips, setClips] = useState(initialState.clips);
   const [selectedId, setSelectedId] = useState(initialState.selectedId);
@@ -203,6 +207,7 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
   const [passwordOpen, setPasswordOpen] = useState(Boolean(initialSettings));
   const [pairOpen, setPairOpen] = useState(false);
   const [livePairing, setLivePairing] = useState({ status: "idle", code: "", expiresAt: 0, error: "" });
+  const [pairRevealed, setPairRevealed] = useState(false);
   const [uploads, setUploads] = useState([]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [viewing, setViewing] = useState(null);
@@ -622,8 +627,8 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
 
   const remoteRecordToLocalRecord = useCallback(async (remote) => {
     const remoteVersion = recordContentVersion(remote);
-    if (remote.sync?.mode === "link") {
-      const remotePayload = normalizeClipboardPayload(await decryptLinkSyncRecord(remote));
+    if (remote.sync?.mode === "link" || remote.sync?.mode === "key") {
+      const remotePayload = normalizeClipboardPayload(await decryptLinkSyncRecord(remote, linkKey));
       return {
         version: appVersion,
         id: clipboardId,
@@ -636,7 +641,7 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
       };
     }
     return normalizeRecord(remote, clipboardId);
-  }, [clipboardId]);
+  }, [clipboardId, linkKey]);
 
   const handleExternalSavedRecord = useCallback((externalRecord, status = "Synced from another session") => {
     const record = normalizeRecord(externalRecord, clipboardId);
@@ -675,10 +680,15 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
         saveRecord(clipboardId, localRecord);
         if (!active) return;
         applyRecordToState(localRecord, localRecord.protection ? "Hosted sync locked" : "Hosted sync loaded");
-      } catch {
+      } catch (syncError) {
         if (active) {
           setCloudReady(false);
-          setSyncStatus("Saved locally - hosted sync unavailable");
+          if (syncError?.code === "missing-key") {
+            setSyncStatus("Missing link key");
+            setError("This clipboard needs its full link (including #k=…) or a Pair code to decrypt.");
+          } else {
+            setSyncStatus("Saved locally - hosted sync unavailable");
+          }
         }
       }
     }
@@ -1111,7 +1121,7 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
           return;
         }
       }
-      await copyText(`${window.location.origin}/clip/${encodeURIComponent(clipboardId)}`);
+      await copyText(buildViewLink(clipboardId));
       showToast(draftContent.trim() ? "Synced link copied" : "Clipboard link copied");
     } catch {
       setError("Could not copy the clipboard link.");
@@ -1474,6 +1484,17 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
     return () => window.clearTimeout(timer);
   }, [livePairing.expiresAt, livePairing.status]);
 
+  // Auto re-mask the pair code after 15s so it isn't left exposed during a screen share.
+  useEffect(() => {
+    if (!pairRevealed) return undefined;
+    const timer = window.setTimeout(() => setPairRevealed(false), 15_000);
+    return () => window.clearTimeout(timer);
+  }, [pairRevealed]);
+
+  const handleTogglePairRevealed = useCallback(() => {
+    setPairRevealed((current) => !current);
+  }, []);
+
   const handleCopyPairCode = useCallback(async () => {
     if (!livePairing.code) {
       setPairOpen(true);
@@ -1484,11 +1505,15 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
         void handleSave({ silent: true });
       }
       await copyText(livePairing.code);
-      showToast(`Pair code ${livePairing.code.slice(0, 3)} ${livePairing.code.slice(3)} copied`);
+      showToast(
+        pairRevealed
+          ? `Pair code ${livePairing.code.slice(0, 3)} ${livePairing.code.slice(3)} copied`
+          : "Pair code copied"
+      );
     } catch {
       showToast("Could not copy the pair code", "error");
     }
-  }, [draftContent, handleSave, livePairing.code, locked, showToast]);
+  }, [draftContent, handleSave, livePairing.code, locked, pairRevealed, showToast]);
 
   const handleCopyId = useCallback(async () => {
     try {
@@ -1984,6 +2009,8 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
             onNameChange={setClipboardName}
             onCopyId={handleCopyId}
             livePairing={livePairing}
+            pairRevealed={pairRevealed}
+            onTogglePairRevealed={handleTogglePairRevealed}
             onCopyPairCode={handleCopyPairCode}
             onRefreshPairCode={refreshLivePairing}
             onOpenPair={() => setPairOpen(true)}
@@ -2064,6 +2091,8 @@ export default function ClipboardPage({ clipboardId, initialHistory = false, ini
                     onNameChange={setClipboardName}
                     onCopyId={handleCopyId}
                     livePairing={livePairing}
+                    pairRevealed={pairRevealed}
+                    onTogglePairRevealed={handleTogglePairRevealed}
                     onCopyPairCode={handleCopyPairCode}
                     onRefreshPairCode={refreshLivePairing}
                     onOpenPair={() => setPairOpen(true)}
@@ -2259,6 +2288,8 @@ function ClipboardIdentity({
   onNameChange,
   onCopyId,
   livePairing = null,
+  pairRevealed = false,
+  onTogglePairRevealed,
   onCopyPairCode,
   onRefreshPairCode,
   onOpenPair
@@ -2294,18 +2325,36 @@ function ClipboardIdentity({
         </button>
       </div>
       <div className="pv-identity-strip">
-        <button className="pv-identity-chip" type="button" onClick={onCopyId} aria-label="Copy clipboard ID">
+        <button className="pv-identity-chip" type="button" onClick={onCopyId} aria-label="Copy clipboard ID" title={`Copy clipboard ID (${clipboardId})`}>
           <span>ID</span>
-          <strong>{clipboardId}</strong>
+          <strong>{clipboardTitle(clipboardId)}</strong>
           <Copy size={12} aria-hidden="true" />
         </button>
         {displayCode ? (
           <div className="pv-identity-pair-group">
-            <button className="pv-identity-chip is-pair" type="button" onClick={onCopyPairCode} aria-label={`Copy pair code ${displayCode}`}>
+            <button
+              className="pv-identity-chip is-pair"
+              type="button"
+              onClick={onCopyPairCode}
+              aria-label={pairRevealed ? `Copy pair code ${displayCode}` : "Copy hidden pair code"}
+            >
               <span>Pair code</span>
-              <strong>{displayCode}</strong>
+              <strong className={pairRevealed ? undefined : "is-masked"}>
+                {pairRevealed ? displayCode : "••• •••"}
+              </strong>
               <Copy size={12} aria-hidden="true" />
             </button>
+            {onTogglePairRevealed && (
+              <button
+                className="pv-identity-eye-btn"
+                type="button"
+                onClick={onTogglePairRevealed}
+                aria-pressed={pairRevealed}
+                aria-label={pairRevealed ? "Hide pair code" : "Reveal pair code"}
+              >
+                {pairRevealed ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            )}
             {onOpenPair && (
               <button className="pv-identity-qr-btn" type="button" onClick={onOpenPair} aria-label="Show QR code">
                 <QrCode size={14} />
