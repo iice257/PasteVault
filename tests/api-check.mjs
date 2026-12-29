@@ -356,6 +356,48 @@ console.log("api 304 check passed");
   }
   const reused = await resolveReq(created.body.code, "10.0.0.4");
   if (reused.status !== 404) throw new Error("Expected pairing codes to be single use.");
+
+  // Zero-knowledge pairing carries the 43-char base64url #k= key and rejects malformed keys.
+  const zkKey = "A".repeat(43);
+  const zkCreated = await run(codeCreate, {
+    method: "POST",
+    id: pairId,
+    ip: "10.0.0.7",
+    body: JSON.stringify({ clipboardId: pairId, linkKey: zkKey })
+  });
+  assert.equal(zkCreated.status, 200, "valid linkKey should be accepted");
+  const zkBad = await run(codeCreate, {
+    method: "POST",
+    id: pairId,
+    ip: "10.0.0.7",
+    body: JSON.stringify({ clipboardId: pairId, linkKey: "short" })
+  });
+  assert.equal(zkBad.status, 400, "malformed linkKey should be rejected");
+  const zkResolved = await resolveReq(zkCreated.body.code, "10.0.0.8");
+  assert.equal(zkResolved.status, 200);
+  assert.equal(zkResolved.body.clipboardId, pairId);
+  assert.equal(zkResolved.body.linkKey, zkKey);
+
+  // Clip API accepts sync: { mode: "key" } records (zero-knowledge #k= vaults).
+  const zkClipId = `pv_${"B".repeat(22)}`;
+  const zkPut = createReq({
+    method: "PUT",
+    id: zkClipId,
+    ip: "10.0.0.9",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      version: 2,
+      id: zkClipId,
+      contentVersion: 1,
+      updatedAt: new Date().toISOString(),
+      sync: { mode: "key" },
+      encryptedPayload: { iv: "MTIzNDU2Nzg5MDEy", data: "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4" }
+    })
+  });
+  const zkPutRes = createRes();
+  await handler(zkPut, zkPutRes);
+  assert.equal(zkPutRes.statusCode, 200, "clip API should accept mode: key records");
+
   const malformed = await resolveReq("ab0O1I", "10.0.0.5");
   if (malformed.status !== 400) throw new Error("Expected malformed pairing codes to be rejected.");
 

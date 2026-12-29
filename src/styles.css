@@ -4348,6 +4348,10 @@ a {
   letter-spacing: 0.07em;
 }
 
+.pv-identity-chip.is-pair strong.is-masked {
+  letter-spacing: 0.12em;
+}
+
 .pv-identity-chip.is-pair:hover {
   border-color: rgba(24, 199, 192, 0.72);
   background: rgba(24, 199, 192, 0.16);
@@ -4356,6 +4360,24 @@ a {
 .pv-identity-chip.is-muted {
   cursor: default;
   opacity: 0.72;
+}
+
+.pv-identity-eye-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(24, 199, 192, 0.32);
+  border-radius: 999px;
+  background: transparent;
+  color: #087a76;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.pv-identity-eye-btn:hover {
+  border-color: rgba(24, 199, 192, 0.68);
+  background: rgba(24, 199, 192, 0.12);
 }
 
 .pv-identity-qr-btn {
@@ -4393,10 +4415,12 @@ a {
 }
 
 .theme-dark .pv-identity-chip.is-pair strong,
+.theme-dark .pv-identity-eye-btn,
 .theme-dark .pv-identity-qr-btn {
   color: #5eead4;
 }
 
+.theme-dark .pv-identity-eye-btn,
 .theme-dark .pv-identity-qr-btn {
   border-color: rgba(45, 212, 191, 0.3);
 }

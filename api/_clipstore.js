@@ -97,7 +97,10 @@ export function isValidRecord(record, id) {
   const hasProtection = Boolean(record.protection);
   if (hasSync === hasProtection) return false;
   if (hasSync) {
-    return isPlainObject(record.sync) && record.sync.mode === "link" && isBase64(record.sync.salt);
+    if (!isPlainObject(record.sync)) return false;
+    if (record.sync.mode === "link") return isBase64(record.sync.salt);
+    if (record.sync.mode === "key") return Object.keys(record.sync).length === 1;
+    return false;
   }
   if (hasProtection) {
     return isPlainObject(record.protection) && isBase64(record.protection.salt) && isEncryptedPayload(record.protection.verifier);

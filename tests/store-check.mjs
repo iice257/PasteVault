@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import {
+  buildLinkSyncRecord,
   clipIdPattern,
+  createLinkKey,
+  createVaultId,
+  decryptLinkSyncRecord,
   formatDate,
   normalizeClipboardPayload,
   normalizeClip,
@@ -98,6 +102,34 @@ if (formatDate("not-a-date") !== "Unknown date") {
   assert.equal(describeSaveStatus("Conflict: remote version changed").tone, "conflict");
   assert.equal(describeSaveStatus("Saved", { conflict: true }).label, "Needs review");
   assert.equal(describeSaveStatus("Autosave off", { autosaveEnabled: false }).label, "Autosave off");
+}
+
+// --- 128-bit vault IDs and zero-knowledge #k= link encryption --------------------
+{
+  const vaultId = createVaultId();
+  assert.match(vaultId, /^pv_[A-Za-z0-9_-]{22}$/, "new vault ids should carry 128 bits of entropy");
+  const key = createLinkKey();
+  assert.match(key, /^[A-Za-z0-9_-]{43}$/, "link key should be a 256-bit base64url secret");
+
+  const sample = { clips: [normalized], selectedId: normalized.id };
+  const sealed = await buildLinkSyncRecord(vaultId, sample, {}, key);
+  assert.equal(sealed.sync.mode, "key", "zero-knowledge sync uses mode: key");
+  assert.equal(sealed.sync.salt, undefined, "mode: key does not store a PBKDF2 salt");
+
+  const opened = await decryptLinkSyncRecord(sealed, key);
+  assert.equal(opened.clips[0].content, "hello");
+
+  await assert.rejects(
+    decryptLinkSyncRecord(sealed, ""),
+    (err) => err.code === "missing-key",
+    "decrypting a mode: key record without its #k= key must fail cleanly"
+  );
+
+  // Legacy mode: link clipboards still decrypt cleanly for backwards compatibility.
+  const legacy = await buildLinkSyncRecord("54321", sample, {}, "");
+  assert.equal(legacy.sync.mode, "link");
+  const legacyOpened = await decryptLinkSyncRecord(legacy, "");
+  assert.equal(legacyOpened.clips[0].content, "hello");
 }
 
 console.log("Store checks passed.");

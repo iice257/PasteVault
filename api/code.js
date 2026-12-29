@@ -13,6 +13,7 @@ import {
 } from "./_shared.js";
 
 const rateLimit = createRateLimiter(() => 12);
+const linkKeyPattern = /^[A-Za-z0-9_-]{43}$/;
 
 function randomCode() {
   let code = "";
@@ -22,16 +23,17 @@ function randomCode() {
   return code;
 }
 
-async function claimCode(code, clipboardId) {
+async function claimCode(code, entry) {
   const key = `pastevault:code:${code}`;
-  const result = await kvCommand(["SET", key, clipboardId, "EX", codeTtlSeconds, "NX"]);
+  const stored = entry.linkKey ? JSON.stringify(entry) : entry.clipboardId;
+  const result = await kvCommand(["SET", key, stored, "EX", codeTtlSeconds, "NX"]);
   if (result) return result.result === "OK";
   if (process.env.VERCEL === "1") {
     throw Object.assign(new Error("Durable storage is not configured."), { statusCode: 503 });
   }
   const existing = memoryCodes.get(code);
   if (existing && existing.expiresAt > Date.now()) return false;
-  memoryCodes.set(code, { clipboardId, expiresAt: Date.now() + codeTtlSeconds * 1000 });
+  memoryCodes.set(code, { ...entry, expiresAt: Date.now() + codeTtlSeconds * 1000 });
   return true;
 }
 
@@ -54,9 +56,14 @@ export default async function handler(req, res) {
     if (typeof clipboardId !== "string" || !idPattern.test(clipboardId)) {
       return json(res, 400, { error: "Invalid clipboard id." });
     }
+    const rawLinkKey = body?.linkKey;
+    if (rawLinkKey !== undefined && rawLinkKey !== "" && (typeof rawLinkKey !== "string" || !linkKeyPattern.test(rawLinkKey))) {
+      return json(res, 400, { error: "Invalid clipboard key." });
+    }
+    const entry = rawLinkKey ? { clipboardId, linkKey: rawLinkKey } : { clipboardId };
     for (let attempt = 0; attempt < 6; attempt += 1) {
       const code = randomCode();
-      if (await claimCode(code, clipboardId)) {
+      if (await claimCode(code, entry)) {
         return json(res, 200, { code, expiresAt: new Date(Date.now() + codeTtlSeconds * 1000).toISOString() });
       }
     }

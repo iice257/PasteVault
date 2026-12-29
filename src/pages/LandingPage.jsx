@@ -9,6 +9,7 @@ import { Wordmark } from "../components/pastevault/landing/Wordmark";
 import {
   appVersion,
   createClip,
+  createLinkKey,
   createPlainRecord,
   createVaultId,
   maxImportFiles,
@@ -16,10 +17,12 @@ import {
   mergeClipboardClips,
   nowIso,
   readImportFile,
+  rememberLinkKey,
   saveRecord,
   detectFormat
 } from "../features/clipboard/clipboard-store";
 import { parseClipboardTarget } from "../features/clipboard/pairing";
+import { buildFragment, linkKeyFromLink, tokenFromLink } from "../features/clipboard/sharing";
 import { readSystemClipboard } from "../features/clipboard/system-clipboard";
 import { checkAttachable, deleteRemoteFile, uploadAttachment } from "../features/files/file-transfer";
 import { maxFileBytes } from "../features/files/limits";
@@ -57,8 +60,10 @@ export default function LandingPage() {
 
   const createClipboard = useCallback((clips, selectedId = clips[0]?.id ?? null, importWarnings = 0, clipboardId = createVaultId()) => {
     const timestamp = nowIso();
+    const linkKey = createLinkKey();
 
     try {
+      rememberLinkKey(clipboardId, linkKey);
       saveRecord(clipboardId, {
         version: appVersion,
         id: clipboardId,
@@ -73,7 +78,7 @@ export default function LandingPage() {
       setError("PasteVault could not save this clipboard. Free some browser storage and try again.");
       return false;
     }
-    window.location.href = `/clip/${clipboardId}${importWarnings ? `?importWarnings=${importWarnings}` : ""}`;
+    window.location.href = `/clip/${clipboardId}${importWarnings ? `?importWarnings=${importWarnings}` : ""}${buildFragment({ linkKey })}`;
     return true;
   }, []);
 
@@ -89,13 +94,15 @@ export default function LandingPage() {
 
   const openEmptyWorkspace = useCallback(() => {
     const clipboardId = createVaultId();
+    const linkKey = createLinkKey();
     try {
+      rememberLinkKey(clipboardId, linkKey);
       saveRecord(clipboardId, createPlainRecord(clipboardId));
     } catch {
       setError("PasteVault could not open a workspace. Free some browser storage and try again.");
       return;
     }
-    window.location.href = `/clip/${clipboardId}`;
+    window.location.href = `/clip/${clipboardId}${buildFragment({ linkKey })}`;
   }, []);
 
   const openClipboard = useCallback((overrideValue) => {
@@ -108,7 +115,10 @@ export default function LandingPage() {
 
     const clipboardTarget = parseClipboardTarget(value);
     if (clipboardTarget) {
-      window.location.href = `/clip/${encodeURIComponent(clipboardTarget)}`;
+      const linkKey = linkKeyFromLink(value);
+      const writeToken = tokenFromLink(value);
+      if (linkKey) rememberLinkKey(clipboardTarget, linkKey);
+      window.location.href = `/clip/${encodeURIComponent(clipboardTarget)}${buildFragment({ linkKey, writeToken })}`;
       return;
     }
 

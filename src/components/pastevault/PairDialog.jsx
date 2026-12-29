@@ -12,16 +12,17 @@ import {
   resolvePairingCode
 } from "../../features/clipboard/pairing";
 import { startQrScan } from "../../features/clipboard/qr-scanner";
-import { buildEditLink, tokenFromLink } from "../../features/clipboard/sharing";
+import { buildEditLink, buildFragment, linkKeyFromLink, rememberLinkKey, tokenFromLink } from "../../features/clipboard/sharing";
 
 function formatRemaining(ms) {
   const total = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
-// An edit link's token rides in the fragment, so a scanned edit link keeps working on the new device.
-function openClipboardId(clipboardId, token = "") {
-  window.location.href = `/clip/${encodeURIComponent(clipboardId)}${token ? `#w=${token}` : ""}`;
+// Keep the zero-knowledge key (#k=) and any edit token (#w=) in the URL fragment on the new device.
+function openClipboardId(clipboardId, { linkKey = "", token = "" } = {}) {
+  if (linkKey) rememberLinkKey(clipboardId, linkKey);
+  window.location.href = `/clip/${encodeURIComponent(clipboardId)}${buildFragment({ linkKey, writeToken: token })}`;
 }
 
 // The body only mounts while the dialog is open, so every open starts from fresh state.
@@ -73,9 +74,9 @@ function PairDialogBody({
     setScanState((current) => (current.active ? { ...current, active: false } : current));
   }, []);
 
-  const joinWithId = useCallback((id, token = "") => {
+  const joinWithId = useCallback((id, options = {}) => {
     stopScanning();
-    openClipboardId(id, token);
+    openClipboardId(id, options);
   }, [stopScanning]);
 
   const joinWithCode = useCallback(async (rawCode) => {
@@ -86,7 +87,8 @@ function PairDialogBody({
     }
     setJoinState({ busy: true, error: "" });
     try {
-      joinWithId(await resolvePairingCode(code));
+      const resolved = await resolvePairingCode(code);
+      joinWithId(resolved.clipboardId, { linkKey: resolved.linkKey });
     } catch (error) {
       setJoinState({ busy: false, error: error.message });
     }
@@ -138,9 +140,10 @@ function PairDialogBody({
   }, [tab, scanState.active]);
 
   const handleScanned = useCallback((text) => {
-    const target = parseClipboardTarget(text.trim());
+    const trimmed = text.trim();
+    const target = parseClipboardTarget(trimmed);
     if (target) {
-      joinWithId(target, tokenFromLink(text.trim()));
+      joinWithId(target, { linkKey: linkKeyFromLink(trimmed), token: tokenFromLink(trimmed) });
       return;
     }
     const code = normalizePairingCode(text);
